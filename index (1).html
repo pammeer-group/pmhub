@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quick extension installer</title>
+<meta name="claude:search" content="Paste a Chrome Web Store address or extension ID and open its store page to install it. Also a code-locked vault for saving and copying API keys on this browser.">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e9f1f0;--card:#fff;--field:#f5f9f9;--ink:#0d2a2c;--soft:#50696b;--line:#c6d8d9;--brand:#06595c;--on:#fff;--err:#a8261b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#071b1d;--card:#0f2b2e;--field:#0a2224;--ink:#e6f4f3;--soft:#9fbfc0;--line:#29494c;--brand:#7fe0d4;--on:#04282a;--err:#ffb4ab}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#071b1d;--card:#0f2b2e;--field:#0a2224;--ink:#e6f4f3;--soft:#9fbfc0;--line:#29494c;--brand:#7fe0d4;--on:#04282a;--err:#ffb4ab}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;padding:40px 16px}
+main{max-width:620px;margin:auto}
+h1{font-size:2.1rem;line-height:1.15;margin:0 0 6px;color:var(--brand)}
+h2{margin:0 0 16px;font-size:1.3rem}
+p,li{color:var(--soft)}
+label{display:block;font-weight:600;margin:0 0 8px}
+.box,section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px;margin-top:24px}
+section{border-top:6px solid var(--brand)}
+input{width:100%;padding:13px 16px;font:inherit;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink);margin-bottom:10px}
+a.go,button{font:inherit;font-weight:700;border-radius:12px;cursor:pointer}
+a.go{display:block;padding:14px;background:var(--brand);color:var(--on);text-align:center;text-decoration:none}
+a.go:not([href]){opacity:.45}
+button{padding:10px 18px;border:1px solid var(--line);background:transparent;color:var(--ink)}
+#unlock,#add,#list .copy{background:var(--brand);border-color:var(--brand);color:var(--on)}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+#msg,#vmsg{min-height:1.5em;color:var(--err);margin:8px 0 0}
+#list{padding:0;margin:20px 0 0}
+#list li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#list span{flex:1;min-width:140px;color:var(--ink);font-weight:600}
+#list input{margin:0}
+footer{margin-top:28px;text-align:center;color:var(--soft)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Quick extension installer</h1>
+<p>Paste the store address, then open it and click “Add to Chrome”.</p>
+<div class="box">
+<label for="addr">Chrome Web Store address or extension ID</label>
+<input id="addr" autocomplete="off" spellcheck="false" value="https://chromewebstore.google.com/detail/aimcqn/kpjjjlaigkfgcgpkijodaicnoiiiigfg">
+<a class="go" id="go" target="_blank" rel="noopener">Open install page</a>
+<p id="msg" role="status"></p>
+<ol>
+<li>Click “Open install page” (or press Enter).</li>
+<li>Click “Add to Chrome”, then “Add extension”.</li>
+</ol>
+</div>
+<section>
+<h2>My API keys</h2>
+<div id="lock">
+<input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter code" aria-label="Code">
+<button id="unlock">Unlock</button>
+</div>
+<div id="vault" hidden>
+<input id="kname" autocomplete="off" placeholder="Name (for example MCQ_N)" aria-label="Key name">
+<input id="kval" type="password" autocomplete="off" placeholder="Paste API key" aria-label="API key">
+<button id="add">Save key</button> <button id="relock">Lock</button>
+<ul id="list"></ul>
+</div>
+<p id="vmsg" role="status"></p>
+</section>
+<footer>Powered by Pammeer Group</footer>
+</main>
+<script>
+const input=document.getElementById('addr'),go=document.getElementById('go'),msg=document.getElementById('msg');
+try{const s=localStorage.getItem('addr');if(s)input.value=s}catch(e){}
+function update(){
+  const v=input.value.trim();
+  const m=v.match(/^(?:(?:https?:\/\/)?(?:chromewebstore\.google\.com\/detail|chrome\.google\.com\/webstore\/detail)\/(?:[^\/?#]+\/)?)?([a-p]{32})(?:[\/?#].*)?$/i);
+  if(m){
+    go.href='https://chromewebstore.google.com/detail/'+m[1].toLowerCase();
+    msg.textContent='';
+    try{localStorage.setItem('addr',v)}catch(e){}
+  }else{
+    go.removeAttribute('href');
+    msg.textContent=v?'That isn’t a Chrome Web Store extension address. Copy it from the address bar on the extension’s page.':'';
+  }
+}
+input.addEventListener('input',update);
+input.addEventListener('keydown',e=>{if(e.key==='Enter'&&go.href)go.click()});
+update();
+
+const $=id=>document.getElementById(id);
+let aes=null,keys=[],builtin=[];
+const BUILTIN={"iv":"Qyukhu/gII6ncUt4","data":"63mACg7HFlwq9f9Fd+DpqeNVO1FAYSRaozjHolPWAFcw5DFxiJS+2SYN7cY/BVwXYKIVMTEWAdGgDZw/tiLY+SRCEQ0YPuvsuw83VaWa4tYVqmD9w5P38cCt0Vh2rl+L"};
+const open=async d=>JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(d.iv)},aes,un(d.data))));
+const b64=a=>{let s='';new Uint8Array(a).forEach(c=>s+=String.fromCharCode(c));return btoa(s)};
+const un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function unlock(){
+  const p=$('pin').value;
+  $('pin').value='';
+  if(p!=='0456'){$('vmsg').textContent='Wrong code.';return}
+  try{
+    const enc=new TextEncoder();
+    const base=await crypto.subtle.importKey('raw',enc.encode(p),'PBKDF2',false,['deriveKey']);
+    aes=await crypto.subtle.deriveKey({name:'PBKDF2',salt:enc.encode('key-vault'),iterations:200000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    builtin=await open(BUILTIN);
+    const raw=localStorage.getItem('vault');
+    keys=[];
+    if(raw){
+      keys=await open(JSON.parse(raw));
+    }
+    $('lock').hidden=true;$('vault').hidden=false;$('vmsg').textContent='';
+    draw();
+  }catch(e){aes=null;$('vmsg').textContent='Couldn’t open saved keys in this browser.'}
+}
+async function save(next){
+  try{
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},aes,new TextEncoder().encode(JSON.stringify(next)));
+    localStorage.setItem('vault',JSON.stringify({iv:b64(iv),data:b64(data)}));
+    keys=next;draw();$('vmsg').textContent='';return true;
+  }catch(e){$('vmsg').textContent='Couldn’t save. This browser may be blocking storage.';return false}
+}
+function draw(){
+  $('list').textContent='';
+  [...builtin,...keys].forEach((k,j)=>{
+    const i=j-builtin.length;
+    const li=document.createElement('li'),n=document.createElement('span'),c=document.createElement('button'),d=document.createElement('button');
+    n.textContent=k.name+' ••••'+k.key.slice(-4);
+    c.textContent='Copy';d.textContent='Delete';
+    c.className='copy';
+    c.onclick=()=>copy(li,c,k.key);
+    d.onclick=()=>{
+      if(li.querySelector('.del'))return;
+      const f=document.createElement('input');f.className='del';f.type='password';f.inputMode='numeric';f.placeholder='Delete code, then Enter';f.setAttribute('aria-label','Delete code');
+      f.onkeydown=e=>{if(e.key!=='Enter')return;if(f.value==='6540')save(keys.filter((_,x)=>x!==i));else{f.value='';$('vmsg').textContent='Wrong delete code.'}};
+      li.append(f);f.focus();
+    };
+    li.append(n,c);if(i>=0)li.append(d);$('list').append(li);
+  });
+}
+async function copy(li,c,key){
+  const t=document.createElement('textarea');
+  t.value=key;t.style.position='fixed';t.style.opacity='0';
+  document.body.append(t);t.select();
+  let ok=false;
+  try{ok=document.execCommand('copy')}catch(e){}
+  t.remove();
+  if(!ok){try{await navigator.clipboard.writeText(key);ok=true}catch(e){}}
+  if(ok){
+    li.querySelector('.manual')?.remove();$('vmsg').textContent='';
+    c.textContent='Copied';setTimeout(()=>c.textContent='Copy',1500);return;
+  }
+  let f=li.querySelector('.manual');
+  if(!f){f=document.createElement('input');f.className='manual';f.readOnly=true;f.value=key;li.append(f)}
+  f.select();$('vmsg').textContent='Copy was blocked. Press Ctrl+C to copy the selected key.';
+}
+$('unlock').onclick=unlock;
+$('pin').onkeydown=e=>{if(e.key==='Enter')unlock()};
+$('add').onclick=async()=>{
+  const name=$('kname').value.trim(),key=$('kval').value.trim();
+  if(!name||!key){$('vmsg').textContent='Enter both a name and a key.';return}
+  if(await save([...keys,{name,key}])){$('kname').value='';$('kval').value=''}
+};
+$('relock').onclick=()=>{aes=null;keys=[];builtin=[];$('list').textContent='';$('kname').value='';$('kval').value='';$('vault').hidden=true;$('lock').hidden=false};
+</script>
+</body>
+</html>
